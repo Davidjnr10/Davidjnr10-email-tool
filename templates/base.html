@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Email Header Analysis Tool{% endblock %}</title>
+  <style>
+    /* ----------------------------------------------------------------
+       Design direction: a forensic instrument, not a marketing page.
+       Dark slate console background, a single signal-amber accent
+       reserved for the "Analyse" action and risk states, monospace
+       for anything that IS data (headers, IPs, scores), a humane
+       sans for anything that EXPLAINS data.
+       ---------------------------------------------------------------- */
+    :root {
+      --bg: #11151a;
+      --panel: #161b22;
+      --panel-border: #2a323d;
+      --ink: #e6e9ee;
+      --ink-dim: #8a93a1;
+      --accent: #e8a23d;       /* signal amber — used sparingly */
+      --low: #3fb97f;
+      --medium: #e8a23d;
+      --high: #e2543d;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: "Inter", -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.55;
+    }
+    a { color: var(--accent); }
+
+    .topbar {
+      border-bottom: 1px solid var(--panel-border);
+      padding: 18px 32px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .topbar .mark {
+      font-family: var(--mono);
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      color: var(--ink-dim);
+      text-transform: uppercase;
+    }
+    .topbar .mark span { color: var(--accent); }
+    .topbar .tagline {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-dim);
+    }
+
+    .shell {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 48px 24px 96px;
+    }
+
+    .flash {
+      background: rgba(226, 84, 61, 0.12);
+      border: 1px solid var(--high);
+      color: #ffb3a3;
+      padding: 12px 16px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      margin-bottom: 24px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+
+    .panel h2 {
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-dim);
+      margin: 0 0 16px;
+      font-weight: 600;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 280px;
+      background: #0c0f13;
+      color: var(--ink);
+      border: 1px solid var(--panel-border);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      padding: 16px;
+      resize: vertical;
+    }
+    textarea:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    textarea::placeholder { color: #4a5360; }
+
+    .hint {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--ink-dim);
+      margin-top: 10px;
+    }
+
+    button, .btn {
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 14.5px;
+      background: var(--accent);
+      color: #1a1206;
+      border: none;
+      border-radius: 4px;
+      padding: 12px 22px;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+    button:hover, .btn:hover { filter: brightness(1.08); }
+    button:focus-visible, .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--panel-border);
+    }
+
+    .actions { display: flex; gap: 12px; margin-top: 18px; align-items: center; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--panel-border);
+      font-size: 14px;
+      vertical-align: top;
+    }
+    th {
+      color: var(--ink-dim);
+      font-weight: 600;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      width: 32%;
+    }
+    td.mono, .mono { font-family: var(--mono); font-size: 13.5px; }
+
+    .risk-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 6px 14px;
+      border-radius: 4px;
+      letter-spacing: 0.03em;
+    }
+    .risk-low    { background: rgba(63,185,127,0.15); color: var(--low); border: 1px solid var(--low); }
+    .risk-medium { background: rgba(232,162,61,0.15); color: var(--medium); border: 1px solid var(--medium); }
+    .risk-high   { background: rgba(226,84,61,0.15); color: var(--high); border: 1px solid var(--high); }
+
+    .score-line {
+      display: flex; align-items: center; gap: 16px; margin-top: 10px;
+    }
+    .score-track {
+      flex: 1; height: 6px; background: #232a33; border-radius: 3px; overflow: hidden;
+    }
+    .score-fill { height: 100%; border-radius: 3px; }
+
+    .indicator {
+      border: 1px solid var(--panel-border);
+      border-left: 3px solid var(--ink-dim);
+      border-radius: 4px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+    .indicator.weight-high { border-left-color: var(--high); }
+    .indicator.weight-mid { border-left-color: var(--medium); }
+    .indicator.weight-low { border-left-color: var(--low); }
+    .indicator .ind-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-weight: 600; font-size: 14.5px; margin-bottom: 4px;
+    }
+    .indicator .ind-weight { font-family: var(--mono); color: var(--ink-dim); font-size: 13px; }
+    .indicator p { margin: 0; color: var(--ink-dim); font-size: 13.5px; }
+
+    .empty-note {
+      font-family: var(--mono); color: var(--ink-dim); font-size: 13.5px;
+    }
+
+    .footer-note {
+      font-family: var(--mono); font-size: 11.5px; color: #4a5360;
+      text-align: center; margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="mark">EMAIL<span>::</span>HEADER<span>::</span>ANALYSIS</div>
+    <div class="tagline">detect — trace — report</div>
+  </div>
+  <div class="shell">
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for message in messages %}
+          <div class="flash">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+    <div class="footer-note">Stateless analysis — header data is processed in memory and discarded after this session.</div>
+  </div>
+</body>
+</html>

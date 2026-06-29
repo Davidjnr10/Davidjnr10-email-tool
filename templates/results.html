@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Analysis Results — Email Header Analysis Tool{% endblock %}
+{% block content %}
+
+  {% set classification = detection.classification %}
+  {% set risk_class = 'risk-low' if classification == 'Low Risk' else ('risk-medium' if classification == 'Medium Risk' else 'risk-high') %}
+  {% set fill_color = 'var(--low)' if classification == 'Low Risk' else ('var(--medium)' if classification == 'Medium Risk' else 'var(--high)') %}
+
+  <div class="panel">
+    <h2>Overall classification</h2>
+    <span class="risk-badge {{ risk_class }}">{{ classification }}</span>
+    <div class="score-line">
+      <div class="score-track">
+        <div class="score-fill" style="width: {{ detection.score }}%; background: {{ fill_color }};"></div>
+      </div>
+      <div class="mono" style="color: var(--ink-dim); font-size: 13px;">{{ detection.score }} / 100</div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('download_report', token=token) }}">Download PDF report</a>
+      <a class="btn btn-secondary" href="{{ url_for('index') }}">Analyse another header</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Header field summary</h2>
+    <table>
+      {% for key, value in parsed.fields.items() %}
+        <tr><th>{{ key }}</th><td class="mono">{{ value or '(not present)' }}</td></tr>
+      {% endfor %}
+      <tr><th>Originating IP</th><td class="mono">{{ parsed.originating_ip or '(not determined)' }}</td></tr>
+      <tr><th>Relay hops</th><td class="mono">{{ parsed.received_chain|length }}</td></tr>
+    </table>
+    {% if parsed.warnings %}
+      <div class="hint" style="margin-top: 14px; color: var(--medium);">
+        {% for w in parsed.warnings %}{{ w }}<br>{% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Authentication results</h2>
+    <table>
+      <tr>
+        <th>SPF</th>
+        <td class="mono">{{ auth.spf.result }}</td>
+      </tr>
+      <tr>
+        <th>DKIM</th>
+        <td class="mono">{{ 'present' if auth.dkim.present else 'absent' }}</td>
+      </tr>
+      <tr>
+        <th>DMARC</th>
+        <td class="mono">{{ auth.dmarc.policy if auth.dmarc.present else 'not published' }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>IP intelligence</h2>
+    {% if ip_intel %}
+      {% for ip, data in ip_intel.items() %}
+        <table style="margin-bottom: 18px;">
+          <tr><th>IP address</th><td class="mono">{{ ip }}</td></tr>
+          <tr><th>Country</th><td class="mono">{{ data.geolocation.country or data.geolocation.error or 'unknown' }}</td></tr>
+          <tr><th>City / region</th><td class="mono">{{ data.geolocation.city }}, {{ data.geolocation.region }}</td></tr>
+          <tr><th>ISP / org</th><td class="mono">{{ data.geolocation.isp or data.geolocation.error or 'unknown' }}</td></tr>
+          <tr><th>WHOIS org</th><td class="mono">{{ data.whois.organization or data.whois.error or 'unknown' }}</td></tr>
+          <tr><th>Blacklist</th><td class="mono">{{ 'LISTED' if data.blacklist.listed else 'not listed' }}</td></tr>
+        </table>
+      {% endfor %}
+    {% else %}
+      <div class="empty-note">No public IP addresses were available for intelligence lookup.</div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Detected indicators</h2>
+    {% if detection.triggered_rules %}
+      {% for rule in detection.triggered_rules %}
+        {% set weight_class = 'weight-high' if rule.weight >= 20 else ('weight-mid' if rule.weight >= 10 else 'weight-low') %}
+        <div class="indicator {{ weight_class }}">
+          <div class="ind-head">
+            <span>{{ rule.name }}</span>
+            <span class="ind-weight">+{{ rule.weight }}</span>
+          </div>
+          <p>{{ rule.explanation }}</p>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-note">No malicious indicators were detected.</div>
+    {% endif %}
+  </div>
+
+{% endblock %}

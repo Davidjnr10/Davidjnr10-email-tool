@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Email Header Analysis Tool — Submit Header{% endblock %}
+{% block content %}
+  <div class="panel">
+    <h2>Submit a header for analysis</h2>
+    <form action="{{ url_for('analyse') }}" method="post">
+      <textarea
+        name="header_text"
+        placeholder="Paste the full raw email header here, including all Received fields, From, Date, Message-ID, and authentication results..."
+        required
+      ></textarea>
+      <div class="hint">Needs at least one Received field and a From field to run a meaningful analysis.</div>
+      <div class="actions">
+        <button type="submit">Analyse header</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>What this checks</h2>
+    <table>
+      <tr><th>Routing</th><td>Traces the Received chain to find the originating IP and flags inconsistent hop timestamps.</td></tr>
+      <tr><th>Authentication</th><td>Verifies SPF, DKIM, and DMARC against the From domain's published DNS records.</td></tr>
+      <tr><th>IP intelligence</th><td>Geolocates and WHOIS-checks the originating IP, and checks it against spam/malware blacklists.</td></tr>
+      <tr><th>Risk scoring</th><td>Combines eleven weighted indicators into a Low / Medium / High Risk classification — no single signal decides the outcome alone.</td></tr>
+    </table>
+  </div>
+{% endblock %}
